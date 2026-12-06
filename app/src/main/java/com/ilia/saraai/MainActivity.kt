@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.Telephony
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -76,6 +77,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val Bg = Color(0xFF08080B)
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var recognitionAvailable = false
+    private lateinit var assistant: Assistant
 
     private var ttsReady by mutableStateOf(false)
     private var online by mutableStateOf(false)
@@ -128,6 +132,26 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         else say("برای فرمان صوتی باید اجازه میکروفون را فعال کنی.")
     }
 
+    private var pendingPermissionAction: (() -> Unit)? = null
+
+    private val genericPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val action = pendingPermissionAction
+        pendingPermissionAction = null
+        if (granted) action?.invoke()
+        else say("برای این کار باید مجوز لازم را فعال کنی.")
+    }
+
+    private fun ensurePermission(permission: String, onGranted: () -> Unit) {
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
+            onGranted()
+        } else {
+            pendingPermissionAction = onGranted
+            genericPermission.launch(permission)
+        }
+    }
+
     private val recognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
@@ -141,7 +165,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             listening = false
             status = STATUS_READY
             when (error) {
-                SpeechRecognizer.ERROR_CLIENT -> Unit // لغو توسط خود برنامه
+                SpeechRecognizer.ERROR_CLIENT -> Unit
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                     say("صدات رو متوجه نشدم. دوباره امتحان کن.")
@@ -167,8 +191,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 return
             }
             lastCommand = spoken
+            lastReply = ""
             status = "در حال اجرای فرمان"
-            handleCommand(spoken)
+            assistant.handle(spoken)
             status = STATUS_READY
         }
     }
@@ -180,6 +205,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
 
+        assistant = Assistant(this, ::say, ::ensurePermission)
         tts = TextToSpeech(this, this)
         recognitionAvailable = SpeechRecognizer.isRecognitionAvailable(this)
         if (recognitionAvailable) {
@@ -203,7 +229,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 lastCommand = lastCommand,
                 lastReply = lastReply
             )
-            // رابط فارسی: چیدمان راست‌به‌چپ
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(
                     colorScheme = darkColorScheme(
@@ -214,15 +239,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     SaraHome(
                         state = state,
                         onMic = { onMicClicked() },
-                        onCommand = { handleCommand(it) },
+                        onCommand = { lastCommand = it; lastReply = ""; assistant.handle(it) },
                         onAppSettings = {
-                            launch(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", packageName, null)
-                                ),
-                                "باز کردن تنظیمات برنامه ممکن نشد."
-                            )
+                            try {
+                                startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", packageName, null)
+                                    )
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                say("باز کردن تنظیمات برنامه ممکن نشد.")
+                            }
                         }
                     )
                 }
@@ -250,10 +278,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(code: Int) {
         if (code == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale.forLanguageTag("fa-IR"))
-            ttsReady = result != null &&
-                result != TextToSpeech.LANG_MISSING_DATA &&
-                result != TextToSpeech.LANG_NOT_SUPPORTED
+            fun ok(r: Int?) = r != null &&
+                r != TextToSpeech.LANG_MISSING_DATA &&
+                r != TextToSpeech.LANG_NOT_SUPPORTED
+            ttsReady = ok(tts?.setLanguage(Locale.forLanguageTag("fa-IR"))) ||
+                ok(tts?.setLanguage(Locale.forLanguageTag("fa")))
         }
     }
 
@@ -289,86 +318,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         status = "در حال شنیدن..."
         listening = true
         recognizer.startListening(intent)
-    }
-
-    private fun normalize(raw: String): String =
-        raw.lowercase(Locale.ROOT)
-            .replace('\u064A', '\u06CC') // ي عربی → ی
-            .replace('\u0643', '\u06A9') // ك عربی → ک
-            .replace('\u200c', ' ')      // نیم‌فاصله → فاصله
-            .replace(Regex("\\s+"), " ")
-            .trim()
-
-    private fun launch(intent: Intent, failMessage: String) {
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            say(failMessage)
-        } catch (_: SecurityException) {
-            say(failMessage)
-        }
-    }
-
-    private fun webSearch(raw: String) {
-        launch(
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(raw))),
-            "باز کردن مرورگر ممکن نشد."
-        )
-    }
-
-    private fun handleCommand(raw: String) {
-        val q = normalize(raw)
-        when {
-            "تلگرام" in q || "telegram" in q -> openApp(listOf("org.telegram.messenger", "org.telegram.messenger.web"), "تلگرام")
-            "واتساپ" in q || "واتس اپ" in q || "whatsapp" in q -> openApp(listOf("com.whatsapp"), "واتساپ")
-            "دوربین" in q -> {
-                say("دوربین رو باز می‌کنم.")
-                launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE), "باز کردن دوربین ممکن نشد.")
-            }
-            "وای فای" in q || "wifi" in q -> {
-                say("برای تغییر وای‌فای، صفحه تنظیمات اینترنت رو باز می‌کنم.")
-                launch(Intent(Settings.ACTION_WIFI_SETTINGS), "باز کردن تنظیمات وای‌فای ممکن نشد.")
-            }
-            "بلوتوث" in q -> {
-                say("تنظیمات بلوتوث رو باز می‌کنم.")
-                launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "باز کردن تنظیمات بلوتوث ممکن نشد.")
-            }
-            "تنظیمات" in q -> {
-                say("تنظیمات رو باز می‌کنم.")
-                launch(Intent(Settings.ACTION_SETTINGS), "باز کردن تنظیمات ممکن نشد.")
-            }
-            "پیام" in q -> {
-                say("متن و گیرنده پیام رو در برنامه پیامک وارد کن.")
-                launch(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), "برنامه پیامک پیدا نشد.")
-            }
-            "تماس" in q || "زنگ بزن" in q -> {
-                say("شماره یا مخاطب رو از برنامه تماس انتخاب کن.")
-                launch(Intent(Intent.ACTION_DIAL), "برنامه تماس پیدا نشد.")
-            }
-            "آب و هوا" in q || "آب وهوا" in q || "هوا" in q -> {
-                say("برای دیدن وضعیت لحظه‌ای هوا، جست‌وجوی آنلاین رو باز می‌کنم.")
-                webSearch(raw)
-            }
-            "دلار" in q || "طلا" in q -> {
-                say("برای اطلاعات لحظه‌ای، جست‌وجوی اینترنتی رو باز می‌کنم.")
-                webSearch(raw)
-            }
-            "کروم" in q || "مرورگر" in q || "جستجو" in q || "جست و جو" in q -> {
-                say("مرورگر رو باز می‌کنم.")
-                launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "باز کردن مرورگر ممکن نشد.")
-            }
-            else -> say("این فرمان هنوز به سارا اضافه نشده. می‌تونی از دکمه‌های دسترسی سریع استفاده کنی.")
-        }
-    }
-
-    private fun openApp(packages: List<String>, name: String) {
-        val launchIntent = packages.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
-        if (launchIntent != null) {
-            say("$name رو باز می‌کنم.")
-            launch(launchIntent, "باز کردن $name ممکن نشد.")
-        } else {
-            say("$name روی گوشی نصب نیست.")
-        }
     }
 
     override fun onDestroy() {
