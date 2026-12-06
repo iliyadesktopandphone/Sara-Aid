@@ -1,0 +1,41 @@
+{
+  "app": {
+    "name": "SARA AI",
+    "version": "0.1.1",
+    "default_assistant_name": "سارا",
+    "default_wake_word": "سارا"
+  },
+  "language": {
+    "recognition_locale": "fa-IR",
+    "tts_locale": "fa-IR",
+    "fallback_locale": "en-US"
+  },
+  "appearance": {
+    "theme": "dark",
+    "background": "#090909",
+    "primary": "#E32636",
+    "accent": "#FF3030",
+    "text": "#FFFFFF",
+    "user_can_change_theme": true
+  },
+  "speech": {
+    "speech_recognition_engine": "android_speech_recognizer",
+    "text_to_speech_engine": "android_text_to_speech",
+    "default_speech_rate": 1.0,
+    "default_pitch": 1.0,
+    "continuous_wake_word": false,
+    "offline_recognition": "device_and_language_pack_dependent"
+  },
+  "privacy_and_confirmation": {
+    "confirm_before_call": true,
+    "confirm_before_sending_sms": true,
+    "confirm_before_deleting_files": true,
+    "confirm_before_creating_or_editing_contacts": true,
+    "confirm_before_changing_sensitive_settings": true
+  },
+  "capabilities": {
+    "local_commands_require_internet": false,
+    "live_information_requires_internet": true,
+    "system_actions_require_android_permissions": true
+  }
+}

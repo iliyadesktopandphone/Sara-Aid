@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.0",
+  "language": "fa-IR",
+  "processing_pipeline": [
+    "speech_to_text",
+    "normalize_persian_text",
+    "match_intent",
+    "check_permission_and_confirmation",
+    "execute_android_action",
+    "speak_result"
+  ],
+  "supported_in_prototype": [
+    {
+      "intent": "open_camera",
+      "examples": [
+        "سارا دوربین رو باز کن",
+        "دوربین رو باز کن"
+      ],
+      "action": "android.intent.action.IMAGE_CAPTURE",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    },
+    {
+      "intent": "open_wifi_settings",
+      "examples": [
+        "تنظیمات وای فای رو باز کن",
+        "وای فای"
+      ],
+      "action": "android.provider.Settings.ACTION_WIFI_SETTINGS",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    },
+    {
+      "intent": "open_bluetooth_settings",
+      "examples": [
+        "تنظیمات بلوتوث رو باز کن",
+        "بلوتوث"
+      ],
+      "action": "android.provider.Settings.ACTION_BLUETOOTH_SETTINGS",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    },
+    {
+      "intent": "open_settings",
+      "examples": [
+        "تنظیمات گوشی رو باز کن",
+        "تنظیمات"
+      ],
+      "action": "android.provider.Settings.ACTION_SETTINGS",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    },
+    {
+      "intent": "open_messages",
+      "examples": [
+        "پیامک ها رو باز کن",
+        "برنامه پیام ها رو باز کن"
+      ],
+      "action": "android.intent.category.APP_MESSAGING",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    },
+    {
+      "intent": "open_dialer",
+      "examples": [
+        "شماره گیر رو باز کن",
+        "می خوام تماس بگیرم"
+      ],
+      "action": "android.intent.action.DIAL",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    },
+    {
+      "intent": "open_telegram",
+      "examples": [
+        "تلگرام رو باز کن"
+      ],
+      "action": "launch_package:org.telegram.messenger",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    },
+    {
+      "intent": "open_whatsapp",
+      "examples": [
+        "واتساپ رو باز کن"
+      ],
+      "action": "launch_package:com.whatsapp",
+      "confirmation_required": false,
+      "status": "implemented_in_prototype"
+    }
+  ],
+  "planned_commands_not_yet_implemented": [
+    {
+      "intent": "take_screenshot",
+      "examples": [
+        "اسکرین شات بگیر",
+        "از صفحه عکس بگیر"
+      ],
+      "confirmation_required": false
+    },
+    {
+      "intent": "toggle_flashlight",
+      "examples": [
+        "چراغ قوه رو روشن کن",
+        "چراغ قوه رو خاموش کن"
+      ],
+      "confirmation_required": false
+    },
+    {
+      "intent": "set_alarm",
+      "examples": [
+        "برای ساعت هفت زنگ بذار"
+      ],
+      "confirmation_required": true
+    },
+    {
+      "intent": "create_contact",
+      "examples": [
+        "یک مخاطب جدید بساز"
+      ],
+      "confirmation_required": true
+    },
+    {
+      "intent": "send_sms",
+      "examples": [
+        "به ... پیام بده"
+      ],
+      "confirmation_required": true
+    },
+    {
+      "intent": "delete_file",
+      "examples": [
+        "این فایل رو حذف کن"
+      ],
+      "confirmation_required": true
+    },
+    {
+      "intent": "weather_lookup",
+      "examples": [
+        "هوای امروز چطوره"
+      ],
+      "confirmation_required": false,
+      "internet_required": true
+    },
+    {
+      "intent": "currency_lookup",
+      "examples": [
+        "قیمت دلار چنده"
+      ],
+      "confirmation_required": false,
+      "internet_required": true
+    }
+  ]
+}
